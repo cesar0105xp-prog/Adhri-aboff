@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>✨ Birthday Memories</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <!-- Firebase SDKs -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getStorage, ref, uploadBytesResumable, getDownloadURL, listAll } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-storage.js";
+    import { getFirestore, collection, addDoc, onSnapshot, orderBy, query, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // ─── CONFIGURA AQUÍ TU FIREBASE ────────────────────────────────────────────
+    // 1. Ve a https://console.firebase.google.com
+    // 2. Crea un proyecto → agrega app web → copia la config aquí
+    const firebaseConfig = {
+      apiKey: "TU_API_KEY",
+      authDomain: "TU_PROJECT.firebaseapp.com",
+      projectId: "TU_PROJECT_ID",
+      storageBucket: "TU_PROJECT.appspot.com",
+      messagingSenderId: "TU_SENDER_ID",
+      appId: "TU_APP_ID"
+    };
+    // ───────────────────────────────────────────────────────────────────────────
+
+    let app, storage, db;
+    try {
+      app = initializeApp(firebaseConfig);
+      storage = getStorage(app);
+      db = getFirestore(app);
+      window._firebaseReady = true;
+      window._storage = storage;
+      window._db = db;
+      window._fbModules = { ref, uploadBytesResumable, getDownloadURL, collection, addDoc, onSnapshot, orderBy, query, serverTimestamp };
+      document.dispatchEvent(new Event("firebase-ready"));
+    } catch(e) {
+      console.warn("Firebase no configurado:", e.message);
+      window._firebaseReady = false;
+      document.dispatchEvent(new Event("firebase-ready"));
+    }
+  </script>
+
+  <!-- QR Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --cream:   #fdf8f0;
+      --warm:    #f5e6d0;
+      --gold:    #c9963a;
+      --gold2:   #e8b84b;
+      --dark:    #1a1208;
+      --mid:     #4a3520;
+      --blush:   #e8b4a0;
+      --rose:    #c47a5a;
+      --text:    #2d1f0e;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--cream);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NOISE TEXTURE ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none; z-index: 999;
+      opacity: 0.6;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2rem;
+      position: relative;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 0%, rgba(201,150,58,0.12) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 80% at 100% 100%, rgba(232,180,160,0.15) 0%, transparent 60%),
+        var(--cream);
+    }
+
+    .confetti-ring {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: min(700px, 100vw);
+      height: min(700px, 100vw);
+      border-radius: 50%;
+      border: 1px dashed rgba(201,150,58,0.2);
+      animation: spin 60s linear infinite;
+      pointer-events: none;
+    }
+    .confetti-ring::before {
+      content: '✦ ✦ ✦ ✦ ✦ ✦ ✦ ✦';
+      position: absolute;
+      top: -10px; left: 50%;
+      transform: translateX(-50%);
+      color: var(--gold);
+      font-size: 0.7rem;
+      letter-spacing: 40px;
+      white-space: nowrap;
+    }
+    @keyframes spin { to { transform: translate(-50%,-50%) rotate(360deg); } }
+
+    .hero-tag {
+      display: inline-block;
+      background: var(--gold);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 0.35rem 1rem;
+      border-radius: 100px;
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.6s ease both;
+    }
+
+    .hero h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.8rem, 8vw, 6rem);
+      line-height: 1.05;
+      color: var(--dark);
+      animation: fadeUp 0.6s 0.1s ease both;
+    }
+    .hero h1 em {
+      font-style: italic;
+      color: var(--gold);
+    }
+
+    .hero-sub {
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+      color: var(--mid);
+      font-weight: 300;
+      max-width: 500px;
+      margin-top: 1rem;
+      line-height: 1.6;
+      animation: fadeUp 0.6s 0.2s ease both;
+    }
+
+    .event-name-input {
+      margin-top: 2rem;
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: fadeUp 0.6s 0.3s ease both;
+    }
+
+    .event-name-input input {
+      background: white;
+      border: 1.5px solid rgba(201,150,58,0.35);
+      border-radius: 12px;
+      padding: 0.8rem 1.2rem;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 1rem;
+      color: var(--dark);
+      outline: none;
+      width: 260px;
+      transition: border-color 0.2s;
+    }
+    .event-name-input input:focus { border-color: var(--gold); }
+    .event-name-input input::placeholder { color: #b8a48a; }
+
+    .btn-gold {
+      background: var(--gold);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      padding: 0.8rem 1.6rem;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .btn-gold:hover { background: var(--rose); transform: translateY(-1px); }
+    .btn-gold:active { transform: translateY(0); }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── QR PANEL ── */
+    #qr-section {
+      display: none;
+      padding: 4rem 2rem;
+      text-align: center;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 50%, rgba(201,150,58,0.07) 0%, transparent 70%),
+        var(--warm);
+    }
+
+    .qr-card {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      background: white;
+      border-radius: 28px;
+      padding: 2.5rem 3rem;
+      box-shadow: 0 20px 60px rgba(50,30,10,0.12);
+      gap: 1.5rem;
+      animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.85); }
+      to   { opacity: 1; transform: scale(1); }
+    }
+
+    .qr-card h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      color: var(--dark);
+    }
+
+    #qr-code canvas, #qr-code img { border-radius: 8px; }
+
+    .qr-url {
+      font-size: 0.8rem;
+      color: #999;
+      word-break: break-all;
+      max-width: 280px;
+    }
+
+    .share-btns {
+      display: flex; gap: 0.75rem; flex-wrap: wrap; justify-content: center;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1.5px solid var(--gold);
+      color: var(--gold);
+      border-radius: 10px;
+      padding: 0.55rem 1.2rem;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-outline:hover { background: var(--gold); color: white; }
+
+    /* ── UPLOAD SECTION ── */
+    #upload-section {
+      padding: 4rem 2rem;
+      max-width: 700px;
+      margin: 0 auto;
+      display: none;
+    }
+
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 0.5rem;
+    }
+
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.8rem, 5vw, 2.8rem);
+      color: var(--dark);
+      margin-bottom: 0.5rem;
+    }
+
+    .drop-zone {
+      margin-top: 2rem;
+      border: 2px dashed rgba(201,150,58,0.4);
+      border-radius: 20px;
+      padding: 3rem 2rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s;
+      background: rgba(201,150,58,0.03);
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--gold);
+      background: rgba(201,150,58,0.07);
+    }
+
+    .drop-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.75rem;
+      display: block;
+    }
+
+    .drop-zone p { color: var(--mid); font-size: 0.95rem; line-height: 1.5; }
+    .drop-zone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer;
+    }
+
+    .name-row {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.5rem;
+      align-items: center;
+    }
+    .name-row input {
+      flex: 1;
+      background: white;
+      border: 1.5px solid rgba(201,150,58,0.3);
+      border-radius: 12px;
+      padding: 0.75rem 1rem;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .name-row input:focus { border-color: var(--gold); }
+
+    /* PREVIEW GRID */
+    #preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1.5rem;
+    }
+    .preview-thumb {
+      aspect-ratio: 1;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      animation: fadeUp 0.3s ease both;
+    }
+    .preview-thumb img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+    .preview-thumb .remove {
+      position: absolute; top: 4px; right: 4px;
+      background: rgba(0,0,0,0.5);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 22px; height: 22px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* PROGRESS */
+    .progress-bar-wrap {
+      margin-top: 1.5rem;
+      background: var(--warm);
+      border-radius: 100px;
+      height: 8px;
+      overflow: hidden;
+      display: none;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), var(--gold2));
+      border-radius: 100px;
+      transition: width 0.3s;
+      width: 0%;
+    }
+
+    .upload-status {
+      margin-top: 0.75rem;
+      font-size: 0.88rem;
+      color: var(--mid);
+      min-height: 1.2em;
+    }
+
+    /* ── GALLERY ── */
+    #gallery-section {
+      padding: 4rem 2rem;
+      background: var(--warm);
+      display: none;
+    }
+
+    #gallery-section .inner {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .gallery-grid {
+      margin-top: 2.5rem;
+      columns: 2;
+      column-gap: 1rem;
+    }
+    @media (min-width: 600px)  { .gallery-grid { columns: 3; } }
+    @media (min-width: 900px)  { .gallery-grid { columns: 4; } }
+    @media (min-width: 1200px) { .gallery-grid { columns: 5; } }
+
+    .gallery-item {
+      break-inside: avoid;
+      margin-bottom: 1rem;
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      cursor: pointer;
+      animation: fadeUp 0.5s ease both;
+    }
+    .gallery-item img {
+      width: 100%;
+      display: block;
+      transition: transform 0.35s;
+    }
+    .gallery-item:hover img { transform: scale(1.04); }
+
+    .gallery-caption {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: linear-gradient(transparent, rgba(26,18,8,0.75));
+      color: white;
+      padding: 1.5rem 0.85rem 0.75rem;
+      font-size: 0.78rem;
+      font-weight: 500;
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+    .gallery-item:hover .gallery-caption { opacity: 1; }
+
+    .empty-gallery {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: #aaa;
+      font-size: 0.95rem;
+    }
+    .empty-gallery span { font-size: 2.5rem; display: block; margin-bottom: 0.75rem; }
+
+    /* LIGHTBOX */
+    #lightbox {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(10,6,2,0.92);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+    #lightbox.active { display: flex; animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    #lightbox img {
+      max-width: 90vw;
+      max-height: 85vh;
+      border-radius: 16px;
+      object-fit: contain;
+    }
+    #lightbox-close {
+      position: absolute; top: 1.5rem; right: 1.5rem;
+      background: rgba(255,255,255,0.15);
+      border: none; color: white;
+      width: 44px; height: 44px;
+      border-radius: 50%; font-size: 1.2rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: background 0.2s;
+    }
+    #lightbox-close:hover { background: rgba(255,255,255,0.25); }
+    #lightbox-caption {
+      position: absolute; bottom: 2rem;
+      color: rgba(255,255,255,0.7);
+      font-size: 0.88rem;
+    }
+
+    /* DEMO MODE BANNER */
+    .demo-banner {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      border-radius: 12px;
+      padding: 1rem 1.2rem;
+      font-size: 0.88rem;
+      color: #856404;
+      margin-bottom: 1.5rem;
+      line-height: 1.5;
+    }
+    .demo-banner strong { display: block; margin-bottom: 0.25rem; }
+
+    /* DEMO LOCAL STORE */
+    .demo-photos { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem; }
+    .demo-photo {
+      width: 110px; height: 110px;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      cursor: pointer;
+      animation: fadeUp 0.4s ease both;
+    }
+    .demo-photo img { width: 100%; height: 100%; object-fit: cover; }
+    .demo-photo p {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: rgba(26,18,8,0.65);
+      color: white; font-size: 0.7rem;
+      padding: 0.3rem 0.5rem;
+    }
+
+    /* FOOTER */
+    footer {
+      text-align: center;
+      padding: 2rem;
+      font-size: 0.78rem;
+      color: #ccc;
+      border-top: 1px solid rgba(201,150,58,0.1);
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 480px) {
+      .qr-card { padding: 2rem 1.5rem; }
+      .event-name-input input { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════ HERO ══════════ -->
+<section class="hero" id="top">
+  <div class="confetti-ring"></div>
+
+  <div class="hero-tag">✦ Comparte el momento</div>
+
+  <h1>Birthday<br/><em>Memories</em></h1>
+
+  <p class="hero-sub">
+    Genera un código QR, compártelo en el cumpleaños y recibe las fotos de todos tus invitados en tiempo real.
+  </p>
+
+  <div class="event-name-input">
+    <input type="text" id="event-name" placeholder="ej. Cumpleaños de Valentina 🎂" maxlength="60" />
+    <button class="btn-gold" onclick="generateQR()">Generar QR →</button>
+  </div>
+</section>
+
+<!-- ══════════ QR PANEL ══════════ -->
+<section id="qr-section">
+  <div class="qr-card">
+    <h2 id="qr-event-title">Mi Cumpleaños</h2>
+    <div id="qr-code"></div>
+    <p class="qr-url" id="qr-url-text"></p>
+    <div class="share-btns">
+      <button class="btn-outline" onclick="copyLink()">📋 Copiar link</button>
+      <button class="btn-outline" onclick="downloadQR()">⬇️ Descargar QR</button>
+      <button class="btn-outline" onclick="shareNative()">📤 Compartir</button>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ UPLOAD ══════════ -->
+<section id="upload-section">
+  <div class="section-label">Para los invitados</div>
+  <h2 class="section-title">Sube tus fotos</h2>
+  <p style="color:var(--mid); font-size:0.95rem; line-height:1.5;">
+    Escaneaste el QR y llegaste aquí. Agrega tu nombre y sube tus mejores momentos del evento.
+  </p>
+
+  <div id="demo-notice"></div>
+
+  <div class="drop-zone" id="drop-zone">
+    <span class="drop-icon">📸</span>
+    <p><strong>Arrastra fotos aquí</strong><br/>o toca para seleccionar desde tu galería</p>
+    <input type="file" id="file-input" accept="image/*" multiple />
+  </div>
+
+  <div id="preview-grid"></div>
+
+  <div class="name-row">
+    <input type="text" id="uploader-name" placeholder="Tu nombre (opcional)" maxlength="40" />
+    <button class="btn-gold" id="upload-btn" onclick="uploadPhotos()">Subir fotos ✨</button>
+  </div>
+
+  <div class="progress-bar-wrap" id="progress-wrap">
+    <div class="progress-bar" id="progress-bar"></div>
+  </div>
+  <p class="upload-status" id="upload-status"></p>
+</section>
+
+<!-- ══════════ GALLERY ══════════ -->
+<section id="gallery-section">
+  <div class="inner">
+    <div class="section-label">Galería en vivo</div>
+    <h2 class="section-title" id="gallery-title">Todos los momentos</h2>
+    <div class="gallery-grid" id="gallery-grid">
+      <div class="empty-gallery">
+        <span>🎈</span>
+        Aún no hay fotos. ¡Sé el primero en subir!
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ LIGHTBOX ══════════ -->
+<div id="lightbox">
+  <button id="lightbox-close" onclick="closeLightbox()">✕</button>
+  <img id="lightbox-img" src="" alt="" />
+  <p id="lightbox-caption"></p>
+</div>
+
+<footer>
+  Creado con amor · Birthday Memories · Inspirado en Dot's Memories
+</footer>
+
+<script>
+// ════════════════════════════════════════════════
+//  CONFIG
+// ════════════════════════════════════════════════
+const EVENT_ID_KEY = 'bm_event_id';
+const DEMO_KEY     = 'bm_demo_photos';
+
+let selectedFiles = [];
+let demoPhotos    = [];
+let firebaseReady = false;
+let currentEventId = null;
+
+// ════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════
+document.addEventListener('firebase-ready', () => {
+  firebaseReady = window._firebaseReady;
+
+  // Si la URL tiene ?event=xxx → modo invitado
+  const params = new URLSearchParams(location.search);
+  const eid    = params.get('event');
+
+  if (eid) {
+    currentEventId = eid;
+    document.getElementById('qr-section').style.display    = 'none';
+    document.getElementById('upload-section').style.display = 'block';
+    document.getElementById('gallery-section').style.display = 'block';
+    const stored = localStorage.getItem('bm_event_name_' + eid);
+    if (stored) document.getElementById('gallery-title').textContent = stored;
+    setupDemoOrFirebase(eid);
+    loadGallery(eid);
+    document.getElementById('top').scrollIntoView();
+  }
+});
+
+// ════════════════════════════════════════════════
+//  QR GENERATION
+// ════════════════════════════════════════════════
+function generateQR() {
+  const name = document.getElementById('event-name').value.trim();
+  if (!name) {
+    document.getElementById('event-name').focus();
+    document.getElementById('event-name').style.borderColor = '#e05';
+    setTimeout(() => document.getElementById('event-name').style.borderColor = '', 1500);
+    return;
+  }
+
+  const eventId = 'ev_' + Date.now().toString(36);
+  currentEventId = eventId;
+  localStorage.setItem('bm_event_name_' + eventId, name);
+
+  const uploadURL = `${location.origin}${location.pathname}?event=${eventId}`;
+
+  document.getElementById('qr-event-title').textContent = name;
+  document.getElementById('qr-url-text').textContent = uploadURL;
+  document.getElementById('gallery-title').textContent = name;
+
+  const qrEl = document.getElementById('qr-code');
+  qrEl.innerHTML = '';
+  new QRCode(qrEl, {
+    text: uploadURL,
+    width: 220,
+    height: 220,
+    colorDark: '#1a1208',
+    colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+
+  document.getElementById('qr-section').style.display    = 'block';
+  document.getElementById('upload-section').style.display = 'block';
+  document.getElementById('gallery-section').style.display = 'block';
+  setupDemoOrFirebase(eventId);
+  loadGallery(eventId);
+
+  document.getElementById('qr-section').scrollIntoView({ behavior: 'smooth' });
+}
+
+// ════════════════════════════════════════════════
+//  DEMO vs FIREBASE
+// ════════════════════════════════════════════════
+function setupDemoOrFirebase(eventId) {
+  const notice = document.getElementById('demo-notice');
+  if (!firebaseReady) {
+    notice.innerHTML = `
+      <div class="demo-banner">
+        <strong>⚙️ Modo demostración (sin Firebase)</strong>
+        Las fotos se guardan solo en este dispositivo.<br/>
+        Para que funcione con múltiples invitados, configura Firebase en el código
+        (ver comentarios en <code>&lt;script type="module"&gt;</code>).
+      </div>`;
+    // load demo photos
+    const raw = localStorage.getItem(DEMO_KEY + '_' + eventId);
+    demoPhotos = raw ? JSON.parse(raw) : [];
+  }
+}
+
+// ════════════════════════════════════════════════
+//  FILE SELECTION & PREVIEW
+// ════════════════════════════════════════════════
+const dropZone  = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+fileInput.addEventListener('change', e => addFiles(e.target.files));
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', ()  => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('drag-over');
+  addFiles(e.dataTransfer.files);
+});
+
+function addFiles(fileList) {
+  Array.from(fileList).forEach(f => {
+    if (!f.type.startsWith('image/')) return;
+    if (selectedFiles.find(sf => sf.name === f.name && sf.size === f.size)) return;
+    selectedFiles.push(f);
+    renderPreview(f, selectedFiles.length - 1);
+  });
+}
+
+function renderPreview(file, idx) {
+  const grid  = document.getElementById('preview-grid');
+  const thumb = document.createElement('div');
+  thumb.className = 'preview-thumb';
+  thumb.id = 'thumb_' + idx;
+
+  const img = document.createElement('img');
+  img.src   = URL.createObjectURL(file);
+
+  const rm  = document.createElement('button');
+  rm.className = 'remove';
+  rm.textContent = '✕';
+  rm.onclick = () => {
+    selectedFiles.splice(idx, 1);
+    thumb.remove();
+  };
+
+  thumb.appendChild(img);
+  thumb.appendChild(rm);
+  grid.appendChild(thumb);
+}
+
+// ════════════════════════════════════════════════
+//  UPLOAD
+// ════════════════════════════════════════════════
+async function uploadPhotos() {
+  if (!selectedFiles.length) {
+    setStatus('Selecciona al menos una foto 📷');
+    return;
+  }
+
+  const uploaderName = document.getElementById('uploader-name').value.trim() || 'Invitado';
+  document.getElementById('upload-btn').disabled = true;
+
+  if (!firebaseReady) {
+    await uploadDemo(uploaderName);
+  } else {
+    await uploadFirebase(uploaderName);
+  }
+
+  document.getElementById('upload-btn').disabled = false;
+}
+
+// ── DEMO UPLOAD (localStorage) ──
+async function uploadDemo(name) {
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressBar  = document.getElementById('progress-bar');
+  progressWrap.style.display = 'block';
+
+  const total = selectedFiles.length;
+  for (let i = 0; i < total; i++) {
+    const f = selectedFiles[i];
+    setStatus(`Procesando ${i+1} de ${total}…`);
+    progressBar.style.width = ((i / total) * 100) + '%';
+
+    const dataUrl = await fileToDataURL(f);
+    demoPhotos.unshift({ url: dataUrl, name, time: Date.now(), fileName: f.name });
+  }
+
+  progressBar.style.width = '100%';
+  localStorage.setItem(DEMO_KEY + '_' + currentEventId, JSON.stringify(demoPhotos));
+  setStatus(`✅ ${total} foto(s) guardada(s) localmente`);
+
+  selectedFiles = [];
+  document.getElementById('preview-grid').innerHTML = '';
+  loadGallery(currentEventId);
+}
+
+function fileToDataURL(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload  = () => res(r.result);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+// ── FIREBASE UPLOAD ──
+async function uploadFirebase(name) {
+  const { ref, uploadBytesResumable, getDownloadURL, collection, addDoc, serverTimestamp } = window._fbModules;
+  const storage = window._storage;
+  const db      = window._db;
+  const progressWrap = document.getElementById('progress-wrap');
+  const progressBar  = document.getElementById('progress-bar');
+  progressWrap.style.display = 'block';
+
+  const total = selectedFiles.length;
+  for (let i = 0; i < total; i++) {
+    const f    = selectedFiles[i];
+    const path = `events/${currentEventId}/${Date.now()}_${f.name}`;
+    const sRef = ref(storage, path);
+
+    setStatus(`Subiendo ${i+1} de ${total}…`);
+
+    await new Promise((resolve, reject) => {
+      const task = uploadBytesResumable(sRef, f);
+      task.on('state_changed',
+        snap => {
+          const p = ((i + snap.bytesTransferred / snap.totalBytes) / total) * 100;
+          progressBar.style.width = p + '%';
+        },
+        reject,
+        async () => {
+          const url = await getDownloadURL(task.snapshot.ref);
+          await addDoc(collection(db, 'events', currentEventId, 'photos'), {
+            url, uploaderName: name, fileName: f.name, createdAt: serverTimestamp()
+          });
+          resolve();
+        }
+      );
+    });
+  }
+
+  progressBar.style.width = '100%';
+  setStatus(`✅ ¡${total} foto(s) subida(s) al álbum!`);
+  selectedFiles = [];
+  document.getElementById('preview-grid').innerHTML = '';
+}
+
+function setStatus(msg) {
+  document.getElementById('upload-status').textContent = msg;
+}
+
+// ════════════════════════════════════════════════
+//  GALLERY
+// ════════════════════════════════════════════════
+function loadGallery(eventId) {
+  if (!firebaseReady) {
+    renderGalleryDemo(eventId);
+  } else {
+    listenFirestoreGallery(eventId);
+  }
+}
+
+function renderGalleryDemo(eventId) {
+  const raw    = localStorage.getItem(DEMO_KEY + '_' + eventId);
+  const photos = raw ? JSON.parse(raw) : [];
+  demoPhotos   = photos;
+  renderGalleryItems(photos.map(p => ({ url: p.url, name: p.name, fileName: p.fileName })));
+}
+
+function listenFirestoreGallery(eventId) {
+  const { collection, onSnapshot, orderBy, query } = window._fbModules;
+  const db = window._db;
+  const q  = query(collection(db, 'events', eventId, 'photos'), orderBy('createdAt', 'desc'));
+  onSnapshot(q, snap => {
+    const photos = snap.docs.map(d => ({
+      url: d.data().url,
+      name: d.data().uploaderName,
+      fileName: d.data().fileName
+    }));
+    renderGalleryItems(photos);
+  });
+}
+
+function renderGalleryItems(photos) {
+  const grid = document.getElementById('gallery-grid');
+  if (!photos.length) {
+    grid.innerHTML = `<div class="empty-gallery"><span>🎈</span>Aún no hay fotos. ¡Sé el primero en subir!</div>`;
+    return;
+  }
+
+  grid.innerHTML = '';
+  photos.forEach((p, i) => {
+    const item = document.createElement('div');
+    item.className = 'gallery-item';
+    item.style.animationDelay = (i * 0.05) + 's';
+    item.innerHTML = `
+      <img src="${p.url}" alt="${p.fileName || ''}" loading="lazy" />
+      <div class="gallery-caption">${p.name || 'Invitado'}</div>
+    `;
+    item.onclick = () => openLightbox(p.url, p.name);
+    grid.appendChild(item);
+  });
+}
+
+// ════════════════════════════════════════════════
+//  LIGHTBOX
+// ════════════════════════════════════════════════
+function openLightbox(url, name) {
+  document.getElementById('lightbox-img').src    = url;
+  document.getElementById('lightbox-caption').textContent = name ? `📸 ${name}` : '';
+  document.getElementById('lightbox').classList.add('active');
+}
+function closeLightbox() {
+  document.getElementById('lightbox').classList.remove('active');
+  document.getElementById('lightbox-img').src = '';
+}
+document.getElementById('lightbox').addEventListener('click', e => {
+  if (e.target === document.getElementById('lightbox')) closeLightbox();
+});
+
+// ════════════════════════════════════════════════
+//  QR HELPERS
+// ════════════════════════════════════════════════
+function copyLink() {
+  const url = document.getElementById('qr-url-text').textContent;
+  navigator.clipboard.writeText(url).then(() => {
+    showToast('¡Link copiado! 🔗');
+  });
+}
+
+function downloadQR() {
+  const canvas = document.querySelector('#qr-code canvas');
+  if (!canvas) return;
+  const a = document.createElement('a');
+  a.download = 'birthday-qr.png';
+  a.href     = canvas.toDataURL();
+  a.click();
+}
+
+async function shareNative() {
+  const url  = document.getElementById('qr-url-text').textContent;
+  const name = document.getElementById('qr-event-title').textContent;
+  if (navigator.share) {
+    await navigator.share({ title: name, text: `📸 Sube tus fotos al álbum de: ${name}`, url });
+  } else {
+    copyLink();
+  }
+}
+
+// TOAST
+function showToast(msg) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.style.cssText = `position:fixed;bottom:2rem;left:50%;transform:translateX(-50%);
+      background:#1a1208;color:white;padding:.65rem 1.4rem;border-radius:100px;
+      font-size:.88rem;z-index:200;transition:opacity .3s;`;
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._to);
+  t._to = setTimeout(() => t.style.opacity = '0', 2500);
+}
+</script>
+</body>
+</html>
